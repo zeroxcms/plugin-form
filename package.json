@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "wrangler dev --port 8795",
     "deploy": "wrangler deploy",
+    "selfhost:build": "node scripts/build-workerd.mjs",
+    "selfhost": "scripts/workerd.sh",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "kv:setup": "cms-plugin-kv-setup",
@@ -19,6 +21,6 @@
     "@types/node": "^26.1.1",
     "typescript": "^7.0.2",
     "vitest": "^4.1.10",
-    "wrangler": "^4.112.0"
+    "wrangler": "^4.171.0"
   }
 }
