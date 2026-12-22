@@ -91,7 +91,7 @@ export class CmsClient extends BaseCmsClient {
    */
   async getWithLiveStatus(id: number): Promise<CmsPage & { isPublished: boolean }> {
     const path = `/pages/${id}?include_live_status=1`;
-    const response = await globalThis.fetch(`${this.link.base}/__cms${path}`, { headers: this.linkHeaders() });
+    const response = await globalThis.fetch(`${this.link.base}/__cms${path}`, { redirect: 'manual', headers: this.linkHeaders() });
     if (!response.ok) {
       const code = await response.text().then((text) => text.trim().slice(0, 160) || 'error').catch(() => 'error');
       throw new CmsApiError(response.status, code, 'GET', path);
@@ -108,6 +108,7 @@ export class CmsClient extends BaseCmsClient {
    */
   async ingestSubmissions(): Promise<{ scanned: number; created: number; more: boolean }> {
     const response = await globalThis.fetch(`${this.link.base}/__cms/ingest/submissions`, {
+      redirect: 'manual',
       method: 'POST',
       headers: this.linkHeaders(),
     });
@@ -129,6 +130,7 @@ export class CmsClient extends BaseCmsClient {
     let total = 0;
     for (;;) {
       const response = await globalThis.fetch(`${this.link.base}/__cms/pages/children`, {
+        redirect: 'manual',
         method: 'DELETE',
         headers: this.linkHeaders({ 'content-type': 'application/json' }),
         body: JSON.stringify({ ...selectorFields(selector), page_type: pageType }),

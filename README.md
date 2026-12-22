@@ -123,8 +123,8 @@ npm run dev
   writes to if any form uses file questions.
 - For local development or an older single-tenant installation, `CMS_URL` and
   `PLUGIN_SECRET` remain supported as a fallback.
-- To restrict automatic enrollment, set `TENANT_ENROLL_ORIGINS` to a
-  comma-separated list of canonical CMS origins.
+- Set `TENANT_ENROLL_ORIGINS` to a comma-separated list of the canonical CMS
+  origins that may enroll. From SDK 0.5.0 no new CMS can enroll without it.
 
 ## Development
 

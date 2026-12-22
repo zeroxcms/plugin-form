@@ -22,8 +22,9 @@ binding = "CF_VERSION_METADATA"
 
 # ── Multi-tenant mode (several CMS hosts → this one plugin) ────────────────────
 # The CMS can enroll and revoke itself through the SDK's auto-tenant protocol.
-# TENANT_ENROLL_ORIGINS may optionally restrict enrollment to a comma-separated
-# allowlist of canonical CMS origins. CMS_URL/PLUGIN_SECRET remain a local and
+# TENANT_ENROLL_ORIGINS is a comma-separated allowlist of canonical CMS origins.
+# From SDK 0.5.0 a new CMS can only enroll when it is listed; without a list, only
+# tenants already in KV can reconnect. CMS_URL/PLUGIN_SECRET remain a local and
 # legacy single-tenant fallback.
 [[kv_namespaces]]
 binding = "TENANTS"
