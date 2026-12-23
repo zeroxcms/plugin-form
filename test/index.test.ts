@@ -424,6 +424,21 @@ describe('forms admin', () => {
     expect(csv).toContain('kept');
   });
 
+  it('exports formula-like names, answers and questions as plain text', async () => {
+    const answers = ['=HYPERLINK("https://evil.example","Open")', '+1+1', '-1+1', '@SUM(A1)', '\t=1+1', '\r=1+1', 'a=b'];
+    stubCms((_method, url) => Response.json(url.pathname === '/__cms/pages/301' ? { page: cmsFormPage() } : {
+      pages: answers.map((answer, id) => ({ id, page_type: 'form_submission', name: 'x', lect: { name: '=1+1', answers: { 'form-comments': answer, 'form-=2+2': '' } } })),
+      total: answers.length,
+    }));
+
+    const csv = await (await plugin.fetch(adminRequest('/__plugin/admin/forms/301/export'), env())).text();
+    expect(csv).toBe([
+      "name,email,submitted_at,language,Rating,Comments,'=2+2",
+      `'=1+1,,,,,"'=HYPERLINK(""https://evil.example"",""Open"")",`,
+      "'=1+1,,,,,'+1+1,", "'=1+1,,,,,'-1+1,", "'=1+1,,,,,'@SUM(A1),", "'=1+1,,,,,'\t=1+1,", `'=1+1,,,,,"'\r=1+1",`, "'=1+1,,,,,a=b,",
+    ].join('\r\n'));
+  });
+
   it('deletes a form and its submissions server-side', async () => {
     const calls = stubCms((method, url) => {
       if (method === 'GET' && url.pathname === '/__cms/pages/301') {
@@ -443,7 +458,7 @@ describe('forms admin', () => {
     expect(response.headers.get('location')).toContain('/admin/plugins/form/forms');
 
     const childrenDelete = calls.find((call) => call.url.pathname === '/__cms/pages/children');
-    expect(childrenDelete?.body).toMatchObject({ page_id: 301, page_type: 'form_submission' });
+    expect(childrenDelete?.body).toMatchObject({ parent_page_id: 301, page_type: 'form_submission' });
   });
 
   it('renders an error panel instead of a 500 when the CMS errors', async () => {

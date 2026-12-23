@@ -29,6 +29,7 @@ import {
   PLUGIN_ID,
   SUBMISSION_PAGE_TYPE,
   attr,
+  isHidden,
   type CmsPage,
 } from './cms';
 import { allFormFields, answerColumns, formIsOpen, hasContactBlock, slugify, type AnswerColumn } from './fields';
@@ -82,7 +83,7 @@ export async function handleFormsAdmin(
   }
   if (formId && sub === 'export') {
     if (!access.canExport) return forbidden();
-    return exportSubmissions(cms, formId);
+    return exportSubmissions(cms, env.VIEWS, formId, jsonOnly);
   }
   if (formId && sub === 'files' && segments.length > 2) {
     return downloadFile(cms, env, formId, segments.slice(2).map(decodeURIComponent).join('/'));
@@ -238,6 +239,7 @@ async function formDashboard(
     submissionsHref: `${ADMIN_BASE}/forms/${formId}/submissions`,
     exportHref: access.canExport && total > 0 ? `${ADMIN_BASE}/forms/${formId}/export` : '',
     pullAction: access.canEdit ? `${ADMIN_BASE}/forms/${formId}/pull` : '',
+    hiddenNotice: hiddenNotice(submissions, access),
     recentSubmissions: submissions.map((submission) => submissionRow(submission, previewColumns, formId)),
     recentColumns: previewColumns.map((column) => column.label),
   }, jsonOnly);
@@ -273,6 +275,14 @@ async function pullSubmissions(cms: CmsClient, formId: number, url: URL): Promis
   return redirect(withFlash(back, created ? `${created} new submission(s) pulled.` : 'No new submissions.'));
 }
 
+const NEEDS_APPROVAL = 'The CMS hides names and contact details from Form Builder. Ask an administrator to approve “See real names and contact details” for form_submission under Plugins → Form Builder → Page types.';
+
+/** Why some details on the page are masked, or '' when none are. */
+function hiddenNotice(submissions: CmsPage[], access: FormAdminAccess): string {
+  if (!submissions.some(isHidden)) return '';
+  return access.canRevealPii ? NEEDS_APPROVAL : 'Names and contact details are hidden. You need permission to reveal personal data to see or export them.';
+}
+
 // ── Submissions ───────────────────────────────────────────────────────────────
 
 function submissionAnswers(submission: CmsPage): Record<string, string> {
@@ -298,7 +308,7 @@ function submissionRow(submission: CmsPage, columns: AnswerColumn[], formId: num
     submittedAt: attr(submission.lect, 'submitted_at').replace('T', ' ').slice(0, 16),
     values: columns.map((column): SubmissionCell => {
       const value = answers[column.name] ?? '';
-      if (!column.isFile || !value) return { text: value, href: '' };
+      if (!column.isFile || !value || value.includes('***')) return { text: value, href: '' };
       return { text: uploadFileName(value), href: fileHref(formId, value) };
     }),
   };
@@ -381,6 +391,7 @@ async function submissionsView(
     backHref: `${ADMIN_BASE}/forms/${formId}`,
     exportHref: access.canExport && total > 0 ? `${ADMIN_BASE}/forms/${formId}/export` : '',
     pullAction: access.canEdit ? `${ADMIN_BASE}/forms/${formId}/pull?return_to=submissions` : '',
+    hiddenNotice: hiddenNotice(submissions, access),
     columns: columns.map((column) => column.label),
     submissions: paged.map((submission) => submissionRow(submission, columns, formId)),
     total,
@@ -405,11 +416,14 @@ function parsePositiveInt(value: string | null): number | null {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
-async function exportSubmissions(cms: CmsClient, formId: number): Promise<Response> {
+async function exportSubmissions(cms: CmsClient, views: Fetcher, formId: number, jsonOnly: boolean): Promise<Response> {
   const form = await cms.get(formId);
   if (form.page_type !== 'form') return notFound();
 
   const { pages: submissions } = await cms.list(SUBMISSION_PAGE_TYPE, { parentId: formId, limit: 500 });
+  if (submissions.some(isHidden)) {
+    return adminView(views, 'Export', 'error', { heading: 'Nothing was exported', message: NEEDS_APPROVAL }, jsonOnly);
+  }
   const columns = submissionColumns(form, submissions);
   const headers = ['name', 'email', 'submitted_at', 'language', ...columns.map((column) => column.label)];
   const rows = submissions.map((submission) => {
@@ -440,7 +454,10 @@ async function exportSubmissions(cms: CmsClient, formId: number): Promise<Respon
 }
 
 function csvCell(value: string): string {
-  return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+  // Anyone can fill in a form, and a spreadsheet runs a cell that starts like
+  // a formula. The apostrophe makes it plain text.
+  const text = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
 // ── Delete ────────────────────────────────────────────────────────────────────

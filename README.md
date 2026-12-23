@@ -107,6 +107,25 @@ publish routes; the plugin only decides which button to show.
    and CSV export. Deleting a form trashes its submissions server-side
    (`DELETE /__cms/pages/children`) before the form itself.
 
+## Approve names and contact details
+
+The CMS masks names, emails, phones and answers to email or phone questions as
+`***` until an administrator approves **See real names and contact details** for
+`form_submission` under **Plugins → Form Builder → Page types**. Until then the
+dashboard and submissions table say what to approve, and the CSV export writes
+no file.
+
+People also need `pii:reveal`. Without it they see partial details, enough to
+tell responses apart (`A*** Lo***e`), and cannot export. Exporting takes both
+`form:write` and `pii:reveal`.
+
+CSV files exported while the CMS masked these details hold `***`. Export them
+again after approval; the stored responses were never changed.
+
+In the CSV, a value that starts with `=`, `+`, `-` or `@` gets a leading `'`, so
+a spreadsheet shows a visitor's answer instead of running it as a formula. That
+includes phone numbers written as `+852 …`.
+
 ## Setup
 
 ```sh

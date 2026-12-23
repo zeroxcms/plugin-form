@@ -23,6 +23,7 @@ import {
   type CmsPage,
   type CmsPageInput,
 } from '@lionrockjs/worker-cms-plugin';
+import type { Viewer } from './permissions';
 
 /** Manifest id — must equal MANIFEST.id and the CMS-registered plugin id. */
 export const PLUGIN_ID = 'form';
@@ -61,16 +62,34 @@ export type CollectionSelector =
 function selectorFields(selector: CollectionSelector): Record<string, unknown> {
   return 'pointerKey' in selector
     ? { pointer_key: selector.pointerKey, pointer_value: selector.pointerValue }
-    : { page_id: selector.parentPageId };
+    : { parent_page_id: selector.parentPageId };
 }
+
+/** The CMS masked this page's names and contact details. No real slug holds asterisks. */
+export const isHidden = (page: CmsPage): boolean => page.slug === '***';
 
 export class CmsClient extends BaseCmsClient {
   /** The base `call`/`json` are private, so the raw /__cms fetches below keep their own copy of the link config. */
-  private readonly link: { base: string; secret: string };
+  private readonly link: { base: string; secret: string; viewer: Record<string, string> };
 
-  constructor(env: CmsClientEnv) {
-    super(env, PLUGIN_ID);
-    this.link = { base: (env.CMS_URL ?? '').replace(/\/+$/, ''), secret: env.PLUGIN_SECRET ?? '' };
+  /** Every call proves who is signed in, so the host shows only the personal data they may see. */
+  constructor(env: CmsClientEnv, viewer?: Viewer) {
+    const viewerHeaders: Record<string, string> = viewer ? {
+      'x-acting-user-id': viewer.id,
+      'x-acting-user-token': viewer.token,
+      // Enough of a name to tell responses apart.
+      ...(viewer.piiReveal ? {} : { 'x-mask-style': 'partial' }),
+    } : {};
+    super({
+      cmsUrl: env.CMS_URL,
+      pluginSecret: env.PLUGIN_SECRET,
+      pluginId: PLUGIN_ID,
+      // Every call carries the plugin secret, so a redirect is never followed.
+      fetcher: (input, init) => globalThis.fetch(input, {
+        ...init, redirect: 'manual', headers: { ...init?.headers as Record<string, string>, ...viewerHeaders },
+      }),
+    });
+    this.link = { base: (env.CMS_URL ?? '').replace(/\/+$/, ''), secret: env.PLUGIN_SECRET ?? '', viewer: viewerHeaders };
   }
 
   /** Authentication headers for this class's own raw /__cms fetches. */
@@ -78,6 +97,7 @@ export class CmsClient extends BaseCmsClient {
     return {
       'x-plugin-secret': this.link.secret,
       'x-plugin-id': PLUGIN_ID,
+      ...this.link.viewer,
       ...extra,
     };
   }
