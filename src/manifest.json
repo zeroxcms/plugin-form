@@ -23,6 +23,7 @@
     { "key": "max_submissions_per_form", "label": "Submissions per form", "description": "Ingested submissions kept for a single form.", "page_type": "form_submission", "scope": "per_parent" }
   ],
   "contentTypes": {
+    "submissionTypes": ["form_submission"],
     "blueprint": {
       "form": [
         "@status",
