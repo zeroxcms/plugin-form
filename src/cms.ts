@@ -1,3 +1,4 @@
+import { signedCmsFetch } from '@lionrockjs/worker-cms-plugin';
 // ============================================================
 // Form Builder CMS bridge.
 //
@@ -62,7 +63,7 @@ export type CollectionSelector =
 function selectorFields(selector: CollectionSelector): Record<string, unknown> {
   return 'pointerKey' in selector
     ? { pointer_key: selector.pointerKey, pointer_value: selector.pointerValue }
-    : { parent_page_id: selector.parentPageId };
+    : { parent_id: selector.parentPageId };
 }
 
 /** The CMS masked this page's names and contact details. No real slug holds asterisks. */
@@ -85,7 +86,7 @@ export class CmsClient extends BaseCmsClient {
       pluginSecret: env.PLUGIN_SECRET,
       pluginId: PLUGIN_ID,
       // Every call carries the plugin secret, so a redirect is never followed.
-      fetcher: (input, init) => globalThis.fetch(input, {
+      fetcher: (input, init) => signedCmsFetch(env.PLUGIN_SECRET, input, {
         ...init, redirect: 'manual', headers: { ...init?.headers as Record<string, string>, ...viewerHeaders },
       }),
     });
@@ -95,7 +96,6 @@ export class CmsClient extends BaseCmsClient {
   /** Authentication headers for this class's own raw /__cms fetches. */
   private linkHeaders(extra: Record<string, string> = {}): Record<string, string> {
     return {
-      'x-plugin-secret': this.link.secret,
       'x-plugin-id': PLUGIN_ID,
       ...this.link.viewer,
       ...extra,
@@ -111,7 +111,7 @@ export class CmsClient extends BaseCmsClient {
    */
   async getWithLiveStatus(id: number): Promise<CmsPage & { isPublished: boolean }> {
     const path = `/pages/${id}?include_live_status=1`;
-    const response = await globalThis.fetch(`${this.link.base}/__cms${path}`, { redirect: 'manual', headers: this.linkHeaders() });
+    const response = await signedCmsFetch(this.link.secret, `${this.link.base}/__cms${path}`, { redirect: 'manual', headers: this.linkHeaders() });
     if (!response.ok) {
       const code = await response.text().then((text) => text.trim().slice(0, 160) || 'error').catch(() => 'error');
       throw new CmsApiError(response.status, code, 'GET', path);
@@ -127,7 +127,7 @@ export class CmsClient extends BaseCmsClient {
    * created page fires this plugin's `submission` hook.
    */
   async ingestSubmissions(): Promise<{ scanned: number; created: number; more: boolean }> {
-    const response = await globalThis.fetch(`${this.link.base}/__cms/ingest/submissions`, {
+    const response = await signedCmsFetch(this.link.secret, `${this.link.base}/__cms/ingest/submissions`, {
       redirect: 'manual',
       method: 'POST',
       headers: this.linkHeaders(),
@@ -140,8 +140,8 @@ export class CmsClient extends BaseCmsClient {
   }
 
   /**
-   * Server-side bulk soft-delete of a related collection (CMS `DELETE
-   * /pages/children`). Trashes the work in the CMS Worker — no child ids
+   * Server-side bulk soft-delete of a related collection (CMS `POST
+   * /pages/delete-children`). Trashes the work in the CMS Worker — no child ids
    * stream back to the plugin — and repeats while the host reports more
    * remain. Returns the total trashed. Never bulk-delete a whole child
    * collection with batchRemove (per-page unpublish fanout hangs big sets).
@@ -149,15 +149,15 @@ export class CmsClient extends BaseCmsClient {
   async deleteChildren(selector: CollectionSelector, pageType: string): Promise<number> {
     let total = 0;
     for (;;) {
-      const response = await globalThis.fetch(`${this.link.base}/__cms/pages/children`, {
+      const response = await signedCmsFetch(this.link.secret, `${this.link.base}/__cms/pages/delete-children`, {
         redirect: 'manual',
-        method: 'DELETE',
+        method: 'POST',
         headers: this.linkHeaders({ 'content-type': 'application/json' }),
         body: JSON.stringify({ ...selectorFields(selector), page_type: pageType }),
       });
       if (!response.ok) {
         const code = await response.text().then((text) => text.trim().slice(0, 160) || 'error').catch(() => 'error');
-        throw new CmsApiError(response.status, code, 'DELETE', '/pages/children');
+        throw new CmsApiError(response.status, code, 'POST', '/pages/delete-children');
       }
       const result = await response.json() as { trashed: number; done: boolean };
       total += result.trashed;

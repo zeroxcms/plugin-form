@@ -3,7 +3,7 @@
 // must never end up in an exported file.
 
 import { afterEach, expect, it, vi } from 'vitest';
-import worker from '../src/index';
+import worker from './signed-worker';
 import MANIFEST from '../src/manifest.json';
 
 const env = { CMS_URL: 'https://cms.test', PLUGIN_SECRET: 'secret', VIEWS: { fetch: async () => new Response('not found', { status: 404 }) } as unknown as Fetcher };
