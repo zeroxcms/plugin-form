@@ -1,5 +1,6 @@
 {
   "id": "form",
+  "trustLevel": "trusted-ui",
   "name": "Form Builder",
   "version": "0.1.0",
   "i18n": false,
