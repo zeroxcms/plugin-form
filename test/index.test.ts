@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { clearTenantCache } from '@lionrockjs/worker-cms-plugin';
-import worker from '../src/index';
+import worker from './signed-worker';
 
 interface PluginEnv {
   CMS_URL?: string;
@@ -223,7 +223,7 @@ describe('plugin contract', () => {
     const ticket = 't'.repeat(64);
     const secret = 's'.repeat(64);
     const tenants = fakeTenantKv();
-    const tenantEnv = env({ CMS_URL: undefined, PLUGIN_SECRET: undefined, TENANTS: tenants });
+    const tenantEnv = env({ CMS_URL: undefined, PLUGIN_SECRET: undefined, TENANTS: tenants, TENANT_ENROLL_ORIGINS: cmsOrigin });
 
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       expect(String(input)).toBe(`${cmsOrigin}/__cms/tenant/claim`);
@@ -419,7 +419,7 @@ describe('forms admin', () => {
       if (method === 'GET' && url.pathname === '/__cms/pages/301') {
         return Response.json({ page: cmsFormPage() });
       }
-      if (method === 'DELETE' && url.pathname === '/__cms/pages/children') {
+      if (method === 'POST' && url.pathname === '/__cms/pages/delete-children') {
         return Response.json({ trashed: 3, done: true });
       }
       if (method === 'DELETE' && url.pathname === '/__cms/pages/301') {
@@ -432,8 +432,8 @@ describe('forms admin', () => {
     expect(response.status).toBe(302);
     expect(response.headers.get('location')).toContain('/admin/plugins/form/forms');
 
-    const childrenDelete = calls.find((call) => call.url.pathname === '/__cms/pages/children');
-    expect(childrenDelete?.body).toMatchObject({ page_id: 301, page_type: 'form_submission' });
+    const childrenDelete = calls.find((call) => call.url.pathname === '/__cms/pages/delete-children');
+    expect(childrenDelete?.body).toMatchObject({ parent_id: 301, page_type: 'form_submission' });
   });
 
   it('renders an error panel instead of a 500 when the CMS errors', async () => {

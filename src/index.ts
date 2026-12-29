@@ -222,3 +222,5 @@ async function handleAdmin(request: Request, env: PluginEnv, url: URL): Promise<
     throw error;
   }
 }
+
+export { CmsReplay } from '@lionrockjs/worker-cms-plugin';

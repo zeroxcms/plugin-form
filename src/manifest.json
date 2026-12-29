@@ -1,5 +1,7 @@
 {
   "id": "form",
+  "protocolVersion": 1,
+  "protocolDraft": 1,
   "name": "Form Builder",
   "version": "0.1.0",
   "trustLevel": "trusted-ui",

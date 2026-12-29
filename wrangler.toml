@@ -47,3 +47,11 @@ id = "8fba81cbe99247c2a69f1983ca90ee1e"
 # Origin of worker-form, the separate Worker that serves /f/<slug> to visitors.
 # Shown as the shareable form link in the admin dashboard.
 # PUBLIC_BASE_URL = "https://forms.example.com"
+
+[[durable_objects.bindings]]
+name = "CMS_REPLAY"
+class_name = "CmsReplay"
+
+[[migrations]]
+tag = "cms-replay-v1"
+new_sqlite_classes = ["CmsReplay"]
