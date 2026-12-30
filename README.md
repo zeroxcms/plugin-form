@@ -110,7 +110,7 @@ publish routes; the plugin only decides which button to show.
 ## Approve names and contact details
 
 The CMS masks names, emails, phones and answers to email or phone questions as
-`***` until an administrator approves **See real names and contact details** for
+`***` until an administrator approves **See personal data (PII and SPI)** for
 `form_submission` under **Plugins → Form Builder → Page types**. Until then the
 dashboard and submissions table say what to approve, and the CSV export writes
 no file.

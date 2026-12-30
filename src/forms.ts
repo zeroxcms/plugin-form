@@ -275,7 +275,7 @@ async function pullSubmissions(cms: CmsClient, formId: number, url: URL): Promis
   return redirect(withFlash(back, created ? `${created} new submission(s) pulled.` : 'No new submissions.'));
 }
 
-const NEEDS_APPROVAL = 'The CMS hides names and contact details from Form Builder. Ask an administrator to approve “See real names and contact details” for form_submission under Plugins → Form Builder → Page types.';
+const NEEDS_APPROVAL = 'The CMS hides names and contact details from Form Builder. Ask an administrator to approve “See personal data (PII and SPI)” for form_submission under Plugins → Form Builder → Page types.';
 
 /** Why some details on the page are masked, or '' when none are. */
 function hiddenNotice(submissions: CmsPage[], access: FormAdminAccess): string {
