@@ -121,6 +121,7 @@ function adminRequest(path: string, init: RequestInit = {}): Request {
 }
 
 interface RecordedCall {
+  headers: Headers;
   method: string;
   url: URL;
   body: unknown;
@@ -133,7 +134,7 @@ function stubCms(handler: (method: string, url: URL, body: unknown) => Response 
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
     const method = init?.method ?? (typeof input === 'object' && 'method' in input ? input.method : 'GET');
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
-    calls.push({ method, url, body });
+    calls.push({ method, url, body, headers: new Headers(init?.headers) });
     const response = handler(method, url, body);
     if (response) return response;
     throw new Error(`Unexpected CMS call: ${method} ${url.href}`);
@@ -318,12 +319,13 @@ describe('forms admin', () => {
     const response = await plugin.fetch(adminRequest('/__plugin/admin/forms/new', {
       method: 'POST',
       body,
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-cms-user': JSON.stringify({ role: 'admin', acting_token: 'form-proof' }) },
     }), env());
 
     expect(response.status).toBe(302);
     expect(response.headers.get('location')).toContain('/admin/pages/512/edit');
 
+    expect(calls.find(call => call.method === 'POST')?.headers.get('x-acting-user-token')).toBe('form-proof');
     const create = calls.find((call) => call.method === 'POST')?.body as {
       page_type: string;
       slug: string;

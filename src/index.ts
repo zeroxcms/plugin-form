@@ -23,6 +23,7 @@ import { formAdminAccessForRequest, forbidden } from './permissions';
 import {
   adminView,
   handleTenantEnroll,
+  parseCmsUser,
   handleTenantRevoke,
   redirect,
   requireTenant,
@@ -119,7 +120,7 @@ export default {
       // Read the context off a clone so the original body is still there for
       // the view renderer.
       const pageId = pageIdFromContext(await request.clone().json().catch(() => null));
-      const published = pageId === null ? null : await livePublishState(env, pageId);
+      const published = pageId === null ? null : await livePublishState(env, pageId, parseCmsUser(request.headers.get('x-cms-user')).actingToken);
       return handleFormEditView(request, published);
     }
 
@@ -147,9 +148,9 @@ function pageIdFromContext(context: unknown): number | null {
  * unconfigured or unhappy CMS link yields `null`, and the editor falls back to
  * offering Publish — never a wrong Unpublish button.
  */
-async function livePublishState(env: PluginEnv, pageId: number): Promise<boolean | null> {
+async function livePublishState(env: PluginEnv, pageId: number, actingToken?: string): Promise<boolean | null> {
   try {
-    const cms = new CmsClient(env);
+    const cms = new CmsClient(env, actingToken);
     return (await cms.getWithLiveStatus(pageId)).isPublished;
   } catch (error) {
     console.error('[form-builder] live publish state unavailable', error);
@@ -189,7 +190,7 @@ async function handleAdmin(request: Request, env: PluginEnv, url: URL): Promise<
 
   let cms: CmsClient;
   try {
-    cms = new CmsClient(env);
+    cms = new CmsClient(env, parseCmsUser(request.headers.get('x-cms-user')).actingToken);
   } catch (error) {
     if (error instanceof CmsNotConfiguredError) return errorPanel(env.VIEWS, error.message, true, jsonOnly);
     throw error;

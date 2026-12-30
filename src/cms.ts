@@ -69,8 +69,8 @@ export class CmsClient extends BaseCmsClient {
   /** The base `call`/`json` are private, so the raw /__cms fetches below keep their own copy of the link config. */
   private readonly link: { base: string; secret: string };
 
-  constructor(env: CmsClientEnv) {
-    super(env, PLUGIN_ID);
+  constructor(env: CmsClientEnv, private readonly viewerToken?: string) {
+    super({ cmsUrl: env.CMS_URL, pluginSecret: env.PLUGIN_SECRET, pluginId: PLUGIN_ID, actingToken: viewerToken });
     this.link = { base: (env.CMS_URL ?? '').replace(/\/+$/, ''), secret: env.PLUGIN_SECRET ?? '' };
   }
 
@@ -78,6 +78,7 @@ export class CmsClient extends BaseCmsClient {
   private linkHeaders(extra: Record<string, string> = {}): Record<string, string> {
     return {
       'x-plugin-id': PLUGIN_ID,
+      ...(this.viewerToken ? { 'x-acting-user-token': this.viewerToken } : {}),
       ...extra,
     };
   }
